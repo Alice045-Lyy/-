@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>理財知識小達人 - 互動測驗</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --bg: #f4f7f6;
+        }
+        body { font-family: "Microsoft JhengHei", sans-serif; background: var(--bg); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { max-width: 800px; width: 100%; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: var(--primary); }
+        .info-section { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 30px; background: #eef2f3; padding: 15px; border-radius: 8px; }
+        .info-section input { padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 16px; }
+        .question { margin-bottom: 25px; border-bottom: 1px solid #eee; padding-bottom: 15px; }
+        .question p { font-weight: bold; font-size: 18px; margin-bottom: 12px; }
+        .options { display: flex; flex-direction: column; gap: 8px; }
+        .option { padding: 10px 15px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; transition: 0.2s; }
+        .option:hover { background: #e9ecef; }
+        .option.selected { background: var(--secondary); color: white; border-color: var(--secondary); }
+        .submit-btn { width: 100%; padding: 15px; background: var(--success); color: white; border: none; border-radius: 8px; font-size: 18px; cursor: pointer; margin-top: 20px; }
+        .submit-btn:hover { background: #219150; }
+        
+        /* 管理員介面 */
+        #admin-panel { margin-top: 50px; padding-top: 20px; border-top: 3px dashed #ccc; display: none; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background: var(--primary); color: white; }
+        .admin-controls { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .export-btn { padding: 8px 15px; background: #607d8b; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .unlock-admin { text-align: center; color: #aaa; font-size: 12px; cursor: pointer; margin-top: 50px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>💰 理財知識互動測驗</h1>
+    
+    <div class="info-section">
+        <input type="text" id="stuName" placeholder="姓名" required>
+        <input type="text" id="stuClass" placeholder="班別 (如: 1A)" required>
+        <input type="text" id="stuID" placeholder="學號" required>
+    </div>
+
+    <div id="quiz-container"></div>
+
+    <button class="submit-btn" onclick="submitQuiz()">交卷並查看結果</button>
+
+    <div class="unlock-admin" onclick="unlockAdmin()">教師後台入口 (點擊此處)</div>
+
+    <div id="admin-panel">
+        <div class="admin-controls">
+            <h2>📊 學生測驗成績記錄</h2>
+            <div>
+                <button class="export-btn" onclick="exportToCSV()">匯出 CSV (Excel)</button>
+                <button class="export-btn" style="background:var(--danger);" onclick="clearRecords()">清空記錄</button>
+            </div>
+        </div>
+        <table id="record-table">
+            <thead>
+                <tr>
+                    <th>姓名</th>
+                    <th>班別</th>
+                    <th>學號</th>
+                    <th>分數</th>
+                    <th>交卷時間</th>
+                </tr>
+            </thead>
+            <tbody id="record-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const quizData = [
+        { q: "理財是誰的責任？", a: ["只有大人才需要", "每個人都應該具備的生活技能", "有錢人才需要考慮", "等工作賺錢後再說"], correct: 1 },
+        { q: "為什麼在求學階段就需要學習理財？", a: ["為了幫父母賺錢", "為了能買更多昂貴的遊戲軟體", "建立負責任態度，未來能從容面對金錢挑戰", "為了不花任何一毛錢"], correct: 2 },
+        { q: "下列哪一項是良好的理財習慣？", a: ["看到打折就買", "減少衝動消費，避免不必要的支出", "每個月把錢花光，下個月再領", "跟同學比較誰的裝備更貴"], correct: 1 },
+        { q: "訂立「財務目標」的主要作用是什麼？", a: ["增加壓力", "讓自己看起來很專業", "產生激勵作用，推動自己達成目標", "為了向別人炫耀"], correct: 2 },
+        { q: "所謂「未雨綢繆」，建議儲備多少金額的應急儲蓄？", a: ["一個月的零用錢", "三至六個月的生活費", "一年的學費", "越多越好，不需要有固定標準"], correct: 1 },
+        { q: "下列哪一個是「應急儲蓄」的用途？", a: ["突然想買最新的 iPhone", "支付突如其來的必要支出（如修補損壞的工具）", "請全班同學喝飲料", "投資高風險股票"], correct: 1 },
+        { q: "「複息效應」被稱為世界第八大奇蹟，它的原理是什麼？", a: ["銀行送的紅包", "只有本金會產生利息", "本金生利息，利息再加入本金繼續生利息", "買東西打折後再打折"], correct: 2 },
+        { q: "想要發揮複息效應的最大威力，最關鍵的因素是什麼？", a: ["運氣", "儘早開始儲蓄（時間）", "選擇昂貴的銀行", "頻繁更換帳戶"], correct: 1 },
+        { q: "在香港，存款保障計劃提供的最高補償額是多少？", a: ["10 萬港元", "50 萬港元", "80 萬港元", "無上限"], correct: 2 },
+        { q: "如果你有短期內可能需要動用的錢，放在哪裡最合適？", a: ["買入高風險股票", "放在家裡的存錢筒", "銀行儲蓄戶口或定期存款", "借給朋友"], correct: 2 },
+        { q: "文中提到的「成功儲錢」方程式是什麼？", a: ["收入 - 支出 = 儲蓄", "收入 - 儲蓄 = 支出", "支出 + 儲蓄 = 貸款", "收入 = 支出"], correct: 1 },
+        { q: "關於「333 儲蓄法」，以下分配何者正確？", a: ["1/3 日常開支、1/3 儲蓄、1/3 投資或未來增值", "1/2 日常開支、1/4 儲蓄、1/4 玩樂", "全部放入儲蓄", "隨意分配，開心就好"], correct: 0 },
+        { q: "下列哪項是「節省金錢」的好方法？", a: ["看到喜歡的東西馬上買", "記錄每日開支，清楚金錢流向", "只要是便宜的東西就多買一點囤貨", "不吃午餐來省錢"], correct: 1 },
+        { q: "「貨比三家」的真正意思是？", a: ["去三間商店買三件一樣的東西", "比較不同店鋪或網店價格，找出最划算的選擇", "找三個朋友一起去購物", "在店裡待滿三個小時"], correct: 1 },
+        { q: "在購物前，除了考慮價格，還應該考慮什麼？", a: ["同學有沒有買", "包裝是否漂亮", "家裡的儲物空間與實際需要", "廣告明星是誰"], correct: 2 }
+    ];
+
+    const quizContainer = document.getElementById('quiz-container');
+
+    // 生成題目
+    quizData.forEach((item, index) => {
+        const qDiv = document.createElement('div');
+        qDiv.className = 'question';
+        qDiv.innerHTML = `<p>${index + 1}. ${item.q}</p>`;
+        
+        const optDiv = document.createElement('div');
+        optDiv.className = 'options';
+        
+        item.a.forEach((opt, optIndex) => {
+            const optBtn = document.createElement('div');
+            optBtn.className = 'option';
+            optBtn.innerText = opt;
+            optBtn.dataset.q = index;
+            optBtn.dataset.o = optIndex;
+            optBtn.onclick = function() {
+                const parent = this.parentElement;
+                parent.querySelectorAll('.option').forEach(b => b.classList.remove('selected'));
+                this.classList.add('selected');
+            };
+            optDiv.appendChild(optBtn);
+        });
+        
+        qDiv.appendChild(optDiv);
+        quizContainer.appendChild(qDiv);
+    });
+
+    // 提交測驗
+    function submitQuiz() {
+        const name = document.getElementById('stuName').value;
+        const cls = document.getElementById('stuClass').value;
+        const id = document.getElementById('stuID').value;
+
+        if (!name || !cls || !id) {
+            alert('請先填寫姓名、班別及學號！');
+            return;
+        }
+
+        const selections = document.querySelectorAll('.option.selected');
+        if (selections.length < 15) {
+            alert('請完成所有 15 道題目！');
+            return;
+        }
+
+        let score = 0;
+        selections.forEach(sel => {
+            const qIdx = sel.dataset.q;
+            const oIdx = sel.dataset.o;
+            if (parseInt(oIdx) === quizData[qIdx].correct) {
+                score++;
+            }
+        });
+
+        // 儲存記錄
+        const record = { name, cls, id, score: score * 6.67, rawScore: score, time: new Date().toLocaleString() };
+        let records = JSON.parse(localStorage.getItem('quizRecords') || '[]');
+        records.push(record);
+        localStorage.setItem('quizRecords', JSON.stringify(records));
+
+        alert(`測驗結束！您的得分是：${score} / 15 (約 ${Math.round(score * 6.67)} 分)`);
+        location.reload(); // 提交後刷新以保護隱私，或您可以導向結果頁
+    }
+
+    // 教師管理邏輯
+    function unlockAdmin() {
+        const pass = prompt('請輸入教師管理密碼：');
+        if (pass === 'teacher888') {
+            document.getElementById('admin-panel').style.display = 'block';
+            updateRecordTable();
+            window.scrollTo(0, document.body.scrollHeight);
+        } else {
+            alert('密碼錯誤！');
+        }
+    }
+
+    function updateRecordTable() {
+        const records = JSON.parse(localStorage.getItem('quizRecords') || '[]');
+        const body = document.getElementById('record-body');
+        body.innerHTML = '';
+        records.forEach(r => {
+            const row = `<tr><td>${r.name}</td><td>${r.cls}</td><td>${r.id}</td><td>${r.rawScore}/15</td><td>${r.time}</td></tr>`;
+            body.innerHTML += row;
+        });
+    }
+
+    function exportToCSV() {
+        const records = JSON.parse(localStorage.getItem('quizRecords') || '[]');
+        if (records.length === 0) return alert('目前沒有記錄可匯出');
+        
+        let csvContent = "\uFEFF姓名,班別,學號,分數,交卷時間\n";
+        records.forEach(r => {
+            csvContent += `${r.name},${r.cls},${r.id},${r.rawScore},${r.time}\n`;
+        });
+
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.setAttribute("download", "理財測驗成績表.csv");
+        document.body.appendChild(link);
+        link.click();
+    }
+
+    function clearRecords() {
+        if (confirm('確定要清空所有學生記錄嗎？此操作不可恢復。')) {
+            localStorage.removeItem('quizRecords');
+            updateRecordTable();
+        }
+    }
+</script>
+
+</body>
+</html>
